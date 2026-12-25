@@ -10,3 +10,9 @@ The underlying evolution map $M_{0\to k}$ must be specified; the objective alone
 
 See the related [Lorenz learning repository](https://github.com/AdamJamesSheppard/Echo-State-Networks-Nonlinear-Vector-Autoregression-and-Data-Assimilation-for-Chaotic-Systems) for an auditable forward-forecast baseline. The archived files have not been rerun or scientifically validated in this documentation update.
 [Gauthier et al. (2021), Next generation reservoir computing](https://doi.org/10.1038/s41467-021-25801-2).
+
+## Mathematical textbook introduction
+
+[Read the mathematical introduction (PDF)](docs/Textbook-Introduction.pdf) · [LaTeX source](docs/Textbook-Introduction.tex).
+
+The companion develops the mathematical foundations, worked examples, figures, implementation changes and limitations.

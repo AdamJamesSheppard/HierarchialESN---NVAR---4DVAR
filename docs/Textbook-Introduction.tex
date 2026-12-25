@@ -1,0 +1,168 @@
+\documentclass[11pt,a4paper]{article}
+% Standalone source: compile twice with pdflatex.
+% Standard Computer Modern Type 1 maps also work in minimal TeX installations.
+\ifdefined\pdfmapfile
+\pdfmapfile{=cm.map}
+\pdfmapfile{+cmextra.map}
+\pdfmapfile{+latxfont.map}
+\pdfmapfile{+symbols.map}
+\fi
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs,tabularx,array}
+\usepackage[a4paper,top=24mm,bottom=25mm,left=25mm,right=25mm,headheight=15pt]{geometry}
+\usepackage{microtype,xcolor,fancyhdr,titlesec,enumitem,tikz,pgfplots}
+\usetikzlibrary{arrows.meta,positioning,calc,patterns,decorations.pathreplacing}
+\pgfplotsset{compat=1.18,every axis/.append style={font=\small,
+  tick label style={font=\footnotesize},label style={font=\small},
+  axis line style={black!60}, grid=major, grid style={black!10},
+  legend style={font=\small,draw=none},width=.86\linewidth,height=5.8cm}}
+\definecolor{ink}{HTML}{172C43}
+\definecolor{teal}{HTML}{137A80}
+\definecolor{ochre}{HTML}{B36C35}
+\definecolor{muted}{HTML}{536273}
+\usepackage[colorlinks=true,linkcolor=teal,citecolor=teal,urlcolor=teal,breaklinks=true]{hyperref}
+\usepackage{url}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt plus 1pt}
+\setlength{\textfloatsep}{11pt}
+\setlength{\intextsep}{11pt}
+\setlist[itemize]{leftmargin=*,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=*,itemsep=3pt,topsep=3pt}
+\titleformat{\section}{\Large\bfseries\color{ink}}{\thesection}{.75em}{}
+\titleformat{\subsection}{\large\bfseries\color{teal}}{\thesubsection}{.65em}{}
+\titlespacing*{\section}{0pt}{16pt plus 2pt}{6pt}
+\titlespacing*{\subsection}{0pt}{12pt plus 1pt}{4pt}
+\newtheorem{proposition}{Proposition}[section]
+\theoremstyle{definition}
+\newtheorem{example}{Worked example}[section]
+\newtheorem{definition}{Definition}[section]
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\abs}[1]{\left|#1\right|}
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\trans}{^{\mathsf T}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\note}[2]{%
+  \par\smallskip\noindent\textcolor{teal}{\rule{\linewidth}{0.8pt}}%
+  \par\textbf{\color{ink}#1.}\ #2\par\noindent\textcolor{teal}{\rule{\linewidth}{0.5pt}}\par\smallskip}
+\raggedbottom
+\emergencystretch=2em
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{muted}\textsc{Mathematical study notes}}
+\fancyhead[R]{\small\color{muted}\shorttitle}
+\fancyfoot[L]{\small\color{muted} Repository companion}
+\fancyfoot[R]{\small\color{muted}\thepage}
+\renewcommand{\headrulewidth}{.35pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\newcommand{\shorttitle}{ESN, NVAR and 4D-Var}
+\hypersetup{pdftitle={Forecast models and variational assimilation},pdfauthor={Adam James Sheppard}}
+
+\begin{document}
+\thispagestyle{empty}
+\vspace*{10mm}
+{\color{teal}\rule{\linewidth}{2.2pt}}\par
+\vspace{8mm}
+{\large\textsc{\color{muted} Mathematical study notes}}\par
+\vspace{12mm}
+{\fontsize{31}{37}\selectfont\bfseries\color{ink} Forecast models and variational assimilation\par}
+\vspace{4mm}
+{\Large\color{muted} Hierarchical reservoirs, polynomial features and inference over an observation window\par}
+\vspace{12mm}
+{\large Adam James Sheppard\par}
+{\small Repository companion \quad / \quad December 2026\par}
+\vspace{12mm}
+\begin{center}
+\color{ink}\Large
+\[
+J(x_0)=\tfrac12\norm{x_0-x_b}_{B^{-1}}^2+\tfrac12\sum_{k=0}^N\norm{y_k-H_k(x_k)}_{R_k^{-1}}^2.
+\]
+\end{center}
+\vspace{5mm}
+\noindent\textbf{\color{teal}Scope.} Provides the mathematical framework around the archived experiment, including model constraints, a gradient derivation and the limits of what can be concluded from the retained files.
+\vfill
+{\small\color{muted}\textbf{Repository}\par
+\href{https://github.com/AdamJamesSheppard/HierarchialESN---NVAR---4DVAR}{\texttt{GitHub repository}}\par
+\vspace{2mm}
+This introductory monograph is an educational companion to the code and research record. Analytic examples and previously reported numerical observations are identified separately. No new scientific qualification is implied.}
+\par\vspace{5mm}{\color{teal}\rule{\linewidth}{0.8pt}}
+\clearpage
+\tableofcontents
+\clearpage
+
+\section{A common state-space formulation}
+Let $x_k$ denote a physical state, $F_k$ a transition map and $y_k$ a noisy observation. A strong-constraint model writes
+\[
+x_{k+1}=F_k(x_k),\qquad y_k=H_k(x_k)+\varepsilon_k.
+\]
+The forecast map may be a numerical solution of known dynamics, a fitted map such as NVAR, or a reservoir model whose recurrent states are included in the augmented state. Observations may be incomplete and irregular. The assimilation problem is to estimate the state from what has actually been observed.
+
+\section{Hierarchical features and recurrent memory}
+In a two-layer reservoir, for example, 
+\begin{align*}
+r^{(1)}_{k+1}&=(1-\alpha_1)r^{(1)}_k+\alpha_1\tanh(A_1r^{(1)}_k+B_1x_k),\\
+r^{(2)}_{k+1}&=(1-\alpha_2)r^{(2)}_k+\alpha_2\tanh(A_2r^{(2)}_k+B_2r^{(1)}_{k+1}).
+\end{align*}
+Different leak parameters can make the layers respond at different time scales. The readout can use both reservoir states, alongside polynomial features of delays. A typical training problem is ridge regression: the model is linear in its fitted readout, although the transformations preceding that readout are nonlinear. For a $d$-dimensional signal and $s$ lags, including all quadratic products adds $ds(ds+1)/2$ terms.
+
+The apparent increase in expressive power has a cost: redundancy and correlation of features can degrade conditioning. Hyperparameters need to be selected without access to the test interval. Gauthier et al.\ \cite{gauthier} describe a polynomial alternative to a randomly driven reservoir.
+
+\section{From Bayes' formula to 4D-Var}
+Assume the background $x_b$ is Gaussian with covariance $B$ positive definite, and conditional observation errors are independent Gaussian with covariances $R_k$ positive definite. Let $x_k(x_0)$ be generated from the initial state. The posterior density for $x_0$ is proportional to
+\[
+ \exp\left[-\tfrac12(x_0-x_b)\trans B^{-1}(x_0-x_b)
+ -\tfrac12\sum_{k=0}^N e_k\trans R_k^{-1}e_k\right],
+\quad e_k=H_k(x_k(x_0))-y_k.
+\]
+Maximising this density is equivalent to minimising the negative logarithm $J$. This is the strong-constraint variational approach \cite{courtier}. The constraint presumes the forecast model is adequate over the assimilation window; weak-constraint formulations introduce model discrepancy as an additional variable.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[>=Latex,node distance=21mm,
+ b/.style={draw=ink,rounded corners,fill=teal!6,minimum width=14mm,minimum height=9mm}]
+\node[b](x0){$x_0$};\node[b,right=of x0](x1){$x_1$};\node[b,right=of x1](x2){$x_2$};\node[b,right=of x2](x3){$x_3$};
+\foreach \i in {0,1,2,3}{\node[b,below=11mm of x\i](y\i){$y_\i$};\draw[->,ochre,thick](x\i)--(y\i);}
+\draw[->,teal,thick](x0)--node[above]{$F_0$}(x1);
+\draw[->,teal,thick](x1)--node[above]{$F_1$}(x2);
+\draw[->,teal,thick](x2)--node[above]{$F_2$}(x3);
+\draw[<- ,ink,dashed,thick] (x0.north) to[bend left=30] node[above,font=\small]{Adjoint sensitivities} (x3.north);
+\end{tikzpicture}
+\caption{Observations across a window constrain the initial state through the forecast map. Gradient information is propagated backwards.}
+\end{figure}
+
+\section{Derivation of the adjoint gradient}
+Assume all maps are differentiable. Define $A_k=DF_k(x_k)$, $C_k=DH_k(x_k)$, and $g_k=C_k\trans R_k^{-1}(H_k(x_k)-y_k)$. Under an initial perturbation $\delta x_0$, the tangent perturbation is $\delta x_{k+1}=A_k\delta x_k$. The variation of the objective is
+\[
+\delta J=\big[B^{-1}(x_0-x_b)\big]\trans\delta x_0+
+\sum_{k=0}^N g_k\trans\delta x_k.
+\]
+Set $\lambda_N=g_N$ and recurse $\lambda_k=g_k+A_k\trans\lambda_{k+1}$. Substitution cancels intermediate perturbations and yields
+\[
+ \nabla J=B^{-1}(x_0-x_b)+\lambda_0.
+\]
+The result avoids explicitly constructing the full Jacobian of every state with respect to the initial state. A recurrent model needs derivatives through its extended state, including any delay variables. For nonlinear dynamics the cost can have multiple local minima; a gradient-based method does not guarantee a global minimiser.
+
+\section{Worked example: a single unknown initial value}
+Consider $x_k=a^kx_0$, observations $y_k=x_k+\varepsilon_k$, background $b$, variance $B>0$ and observation variance $R>0$. Setting the derivative of the quadratic objective to zero gives
+\[
+x_0^*=\frac{b/B+\sum_k a^k y_k/R}{1/B+\sum_k a^{2k}/R}.
+\]
+The denominator is strictly positive. Adding a measurement increases the precision by $a^{2k}/R$, under the assumed model. If $a=0$, observations at times $k\ge1$ contain no information about $x_0$. This illustrates why the observation operator and dynamics together determine observability.
+
+\section{What the archive supports}
+This repository preserves a large notebook archive and an accompanying PDF. The earlier maintenance added a guide to the different methodologies; the original binary archive was retained and was not rerun or independently verified. The present chapter therefore develops the relevant mathematical framework and makes no numerical claim about the archived experiment.
+
+A future comparison should report whether the target is one-step prediction, free-running forecast, reconstruction under partial observation, or posterior-state estimation. Compare classical forecast and assimilation baselines under the same observation schedule and noise. Verify gradients against directional finite differences, evaluate multiple initial guesses and report performance on an independent window. Such a comparison would allow a conclusion about the contribution of each method.
+
+\begin{thebibliography}{99}
+\bibitem{gauthier} D. J. Gauthier, E. Bollt, A. Griffith and W. A. S. Barbosa (2021). Next generation reservoir computing. \emph{Nature Communications}, 12, 5564. \href{https://doi.org/10.1038/s41467-021-25801-2}{DOI: 10.1038/s41467-021-25801-2.}
+\bibitem{mackey} M. C. Mackey and L. Glass (1977). Oscillation and chaos in physiological control systems. \emph{Science}, 197, 287--289. \href{https://doi.org/10.1126/science.267326}{DOI: 10.1126/science.267326.}
+\bibitem{kalman} R. E. Kalman (1960). A new approach to linear filtering and prediction problems. \emph{Journal of Basic Engineering}, 82, 35--45. \href{https://doi.org/10.1115/1.3662552}{DOI: 10.1115/1.3662552.}
+\bibitem{ss} S. S\"arkk\"a and L. Svensson (2023). \emph{Bayesian Filtering and Smoothing}, second edition. Cambridge University Press. \href{https://doi.org/10.1017/9781108917407}{DOI: 10.1017/9781108917407.}
+\bibitem{courtier} P. Courtier, J.-N. Th\'epaut and A. Hollingsworth (1994). A strategy for operational implementation of 4D-Var, using an incremental approach. \emph{Quarterly Journal of the Royal Meteorological Society}, 120, 1367--1387. \href{https://doi.org/10.1002/qj.49712051912}{DOI: 10.1002/qj.49712051912.}
+\end{thebibliography}
+\end{document}
